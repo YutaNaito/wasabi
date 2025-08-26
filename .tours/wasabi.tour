@@ -1,0 +1,91 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "chapter1",
+  "steps": [
+    {
+      "file": "src/main.rs",
+      "description": "Rustの名前修飾を無効にして、コンパイラが関数名をシンボルとしてそのまま出力するように指示。\nマングリングとは、コンパイラが関数や変数の名前を変更して一意にすること。",
+      "line": 22
+    },
+    {
+      "file": "src/main.rs",
+      "description": "UEFIアプリケーションのエントリーポイント",
+      "line": 23
+    },
+    {
+      "file": "src/main.rs",
+      "description": "EFIシステムテーブルからグラフィック出力プロトコルを取得",
+      "line": 24
+    },
+    {
+      "file": "src/main.rs",
+      "description": "VRAMの物理アドレス（先頭アドレス）",
+      "line": 25
+    },
+    {
+      "file": "src/main.rs",
+      "description": "VRAMのバイトサイズ",
+      "line": 26
+    },
+    {
+      "file": "src/main.rs",
+      "description": "- VRAM全体を u32 の配列（スライス）として扱うため、要素数は`vram_byte_size / size_of::<u32>()`\n- `slice::from_raw_parts_mut`を使い、生のポインタから可変スライスを作成\n- `from_raw_parts_mut`のポイント\n  - 安全性: ポインタが有効でアラインメントが正しいこと、サイズが妥当であることを呼び出し側が保証する必要があります。\n  - 用途: 生ポインタからRustのスライス型に変換するために使います。",
+      "line": 28
+    },
+    {
+      "file": "src/main.rs",
+      "description": "EFI System Tableにある`locate_prptocol()`、実際にはさらにその中にあるEFI Boot Services Tableの中にあるその関数に、GUIDを渡すことでEFI Graphics Output Protocolへのポインタを取得する\n",
+      "line": 47
+    },
+    {
+      "file": "src/main.rs",
+      "description": "- EFI Graphics Output Protocolを示すGUID\n- https://uefi.org/specs/UEFI/2.11/10_Protocols_Device_Path_Protocol.html#efi-device-path-protocol",
+      "line": 62
+    },
+    {
+      "file": "src/main.rs",
+      "description": "現在利用中の画面モードに対応する情報が格納されている",
+      "line": 82
+    },
+    {
+      "file": "src/main.rs",
+      "description": "- `frame_buffer_base`: 画面の各ピクセルの情報が並んだフレームバッファと呼ばれるメモリ領域の開始アドレス\n- `frame_buffer_size`: 上記のバイト単位での大きさ",
+      "line": 87
+    },
+    {
+      "file": "src/main.rs",
+      "description": "- `horizontal_resolution`:水平方向の画素数\n- `vertical_resolution`:垂直方向の画素数\n- `pixels_per_scan_line`:水平方向のデータに含まれる画素数\n- 必ずしも`horizontal_resolution` = `pixels_per_scan_line`ではない。ハードウェア制約により、横方向の画素数とフレームバッファ上のデータとしての横方向の画素数は異なることがある",
+      "line": 98,
+      "selection": {
+        "start": {
+          "line": 82,
+          "character": 5
+        },
+        "end": {
+          "line": 85,
+          "character": 35
+        }
+      }
+    },
+    {
+      "file": "src/main.rs",
+      "description": "- ライフタイム`'a`を持つ`EfiGraphicsOutputProtocol`構造体への参照\n  - `&'a`：参照の有効期間（ライフタイム）が`'a`であることを示す\n  - `EfiGraphicsOutputProtocol<'a>`：この構造体自体もライフタイム`'a`に依存",
+      "line": 109
+    },
+    {
+      "file": "src/main.rs",
+      "description": "- `null_mut`：標準ライブラリの `std::ptr` モジュールにある関数、型付きのnullポインタを生成\n- `::<EfiGraphicsOutputProtocol>` は、ジェネリクスで「この型のポインタ」と指定\n- ここでは、EfiGraphicsOutputProtocol型の可変nullポインタ\n- C言語の場合は `((EfiGraphicsOutputProtocol*)NULL)` に相当\n- 使いどころ\n  - ポインタの初期値として「まだどこも指していない」ことを明示したいとき\n  - 外部APIやFFI（Cとの連携）でnullポインタを渡す必要があるとき\n- 注意点\n  - nullポインタを参照・解参照（*）すると未定義動作になる\n  - 必ず有効なポインタかどうかチェックが必要",
+      "line": 110
+    },
+    {
+      "file": "src/main.rs",
+      "description": "- `&mut graphic_output_protocol`\n  - `graphic_output_protocol`という変数への可変参照（&mut）\n  - 型は `&mut T`（ここでは `T = *mut EfiGraphicsOutputProtocol` など）\n- `as *mut *mut EfiGraphicsOutputProtocol`\n  - 参照（&mut T）を生ポインタ（*mut T）にキャスト\n  - 型は `*mut *mut EfiGraphicsOutputProtocol` になる\n- `as *mut *mut EfiVoid`\n  - さらに `*mut *mut EfiGraphicsOutputProtocol` を `*mut *mut EfiVoid` にキャスト\n  - これはC言語のvoidポインタ（何でも指せるポインタ）に近い使い方らしい\n- まとめると\n  - `graphic_output_protocol` という変数の可変参照を、C言語の `void**` に相当する型 `(*mut *mut EfiVoid)` に変換する\n- なぜ必要？\n  - UEFIやC言語のAPIでは、「何でも指せるポインタ（void*）」や「ポインタへのポインタ（void**）」が必要になることがある\n  - FFI（Foreign Function Interface）やOSレベルのAPI（たとえばUEFIやCライブラリ）では、生ポインタ（*mut T）を引数に取る関数が多い\n  - Rustは型安全だが、CのAPIとやりとりするためにunsafeなキャストが必要になることがある\n  - つまりRustの安全な参照をC互換の生ポインタに変換するために必要\n- 復習：Rustの参照と生ポインタ\n  - `&mut T`：可変参照、Rustの安全な参照型で借用チェッカーによって安全性が保証される\n  - `*mut T`：可変生ポインタ、C言語のポインタのようなもので参照よりも低レベルで安全性の保証がない",
+      "line": 114
+    },
+    {
+      "file": "src/main.rs",
+      "description": "- `&*`：生ポインタ\n  - 任意のライフタイムを持つリファレンスを作成\n  - コンパイラによって引数として渡しているEfiSystemTableの参照が持つライフタイムと同じであると推論される\n- 安全ではないためunsafeで括っている",
+      "line": 119
+    }
+  ]
+}
